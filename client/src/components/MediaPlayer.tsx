@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { decodeHtmlEntities } from '../utils/text';
 import { usePlayerStore } from '../store/playerStore';
 
 export default function MediaPlayer() {
@@ -40,7 +41,7 @@ export default function MediaPlayer() {
       <div className="bg-gray-900 border-t border-gray-800 px-6 py-3 flex items-center gap-4">
         {/* Song info */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate">{song.title}</p>
+          <p dir="auto" className="text-sm font-medium truncate">{decodeHtmlEntities(song.title)}</p>
           <p className="text-xs text-gray-400">{currentIndex + 1} / {queue.length}</p>
         </div>
 

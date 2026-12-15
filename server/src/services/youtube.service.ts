@@ -30,6 +30,19 @@ export const searchCache = new TtlCache<YouTubeItem[]>({
   maxEntries: env.SEARCH_CACHE_MAX_ENTRIES,
 });
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/** YouTube returns titles HTML-escaped ("Tom &amp; Jerry"); React would show the escapes literally. */
+export function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
+    if (code[0] === '#') {
+      const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) && n <= 0x10ffff ? String.fromCodePoint(n) : match;
+    }
+    return ENTITIES[code.toLowerCase()] ?? match;
+  });
+}
+
 /** "  Bohemian   RHAPSODY " and "bohemian rhapsody" share one cache entry. */
 export function normalizeQuery(query: string): string {
   return query.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -64,9 +77,9 @@ async function fetchFromYouTube(query: string): Promise<YouTubeItem[]> {
     const d = details.get(videoId);
     return {
       videoId,
-      title: item.snippet.title,
+      title: decodeHtmlEntities(item.snippet.title),
       thumbnail: item.snippet.thumbnails?.medium?.url ?? '',
-      channelTitle: item.snippet.channelTitle,
+      channelTitle: decodeHtmlEntities(item.snippet.channelTitle),
       duration: d?.contentDetails?.duration ?? 'PT0S',
       viewCount: d?.statistics?.viewCount ?? '0',
     };

@@ -64,8 +64,11 @@ export default function SearchCard({ item, playlists, onPlaylistsUpdated }: Prop
         </span>
       </div>
       <div className="p-3">
-        <p className="text-sm font-medium line-clamp-2 mb-1">{item.title}</p>
-        <p className="text-xs text-gray-400 mb-3">{item.channelTitle} · {formatViews(item.viewCount)}</p>
+        <p dir="auto" className="text-sm font-medium line-clamp-2 mb-1">{item.title}</p>
+        <p className="text-xs text-gray-400 mb-3">
+          {/* bdi keeps a Hebrew channel name from scrambling the view count next to it */}
+          <bdi>{item.channelTitle}</bdi> · {formatViews(item.viewCount)}
+        </p>
         <div className="flex gap-2">
           <select
             value={selectedPlaylist}

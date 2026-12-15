@@ -1,11 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { usePlayerStore } from '../store/playerStore';
 
 export default function Navbar() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
+  const closePlayer = usePlayerStore(state => state.close);
+
   const handleLogout = () => {
+    closePlayer(); // stop playback: the next person at this screen shouldn't inherit it
     logout();
     navigate('/login');
   };
