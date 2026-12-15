@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Cache MongoDB test binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm run typecheck -w server
+      - run: npm test -w server
+      - run: npm run build -w server
+
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint -w client
+      - run: npm run build -w client
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait --wait-timeout 180
+        env:
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-chars
+          YOUTUBE_API_KEY: ci-only
+      - name: Smoke test through nginx
+        run: |
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          # Register a user end to end: nginx -> Express -> MongoDB
+          curl -fsS -X POST http://localhost:8080/api/v1/auth/register \
+            -H 'content-type: application/json' \
+            -d '{"userId":"ci","username":"ci-user","firstName":"CI","password":"secret123"}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/auth/me)" = 401
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+        env:
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-chars
+          YOUTUBE_API_KEY: ci-only

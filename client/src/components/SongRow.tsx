@@ -1,4 +1,5 @@
 import type { Song } from '../types';
+import { decodeHtmlEntities } from '../utils/text';
 import { updateRating, deleteSong } from '../api/playlists';
 import toast from 'react-hot-toast';
 import { usePlayerStore } from '../store/playerStore';
@@ -39,9 +40,10 @@ export default function SongRow({ song, index, playlistId, allSongs, onUpdated }
       <td className="px-4 py-3">
         <button
           onClick={() => setQueue(allSongs, index)}
-          className="text-sm text-left hover:text-indigo-400 transition-colors line-clamp-1"
+          dir="auto"
+          className="text-sm text-start hover:text-indigo-400 transition-colors line-clamp-1"
         >
-          {song.title}
+          {decodeHtmlEntities(song.title)}
         </button>
       </td>
       <td className="px-4 py-3">

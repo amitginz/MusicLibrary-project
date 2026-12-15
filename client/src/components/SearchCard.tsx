@@ -1,6 +1,7 @@
 import type { SearchResult, Playlist } from '../types';
 import { useState } from 'react';
 import { addSong } from '../api/playlists';
+import { apiErrorMessage } from '../api/client';
 import toast from 'react-hot-toast';
 import { usePlayerStore } from '../store/playerStore';
 
@@ -40,8 +41,8 @@ export default function SearchCard({ item, playlists, onPlaylistsUpdated }: Prop
       await addSong(selectedPlaylist, { videoId: item.videoId, title: item.title });
       toast.success('Added to playlist');
       onPlaylistsUpdated();
-    } catch (e: any) {
-      toast.error(e.response?.data?.error ?? 'Failed to add song');
+    } catch (e) {
+      toast.error(apiErrorMessage(e, 'Failed to add song'));
     } finally {
       setAdding(false);
     }
@@ -63,8 +64,11 @@ export default function SearchCard({ item, playlists, onPlaylistsUpdated }: Prop
         </span>
       </div>
       <div className="p-3">
-        <p className="text-sm font-medium line-clamp-2 mb-1">{item.title}</p>
-        <p className="text-xs text-gray-400 mb-3">{item.channelTitle} · {formatViews(item.viewCount)}</p>
+        <p dir="auto" className="text-sm font-medium line-clamp-2 mb-1">{item.title}</p>
+        <p className="text-xs text-gray-400 mb-3">
+          {/* bdi keeps a Hebrew channel name from scrambling the view count next to it */}
+          <bdi>{item.channelTitle}</bdi> · {formatViews(item.viewCount)}
+        </p>
         <div className="flex gap-2">
           <select
             value={selectedPlaylist}

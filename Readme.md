@@ -1,8 +1,27 @@
 # MusicTube
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20App-6d28d9?style=for-the-badge&logo=vercel)](https://client-nu-ashen.vercel.app)
+[![ci](https://github.com/amitginz/MusicLibrary-project/actions/workflows/ci.yml/badge.svg)](https://github.com/amitginz/MusicLibrary-project/actions/workflows/ci.yml)
 
 A full-stack music management and streaming platform. Search songs via YouTube, manage personal playlists, and upload local MP3 files — all from one interface.
+
+## Engineering highlights
+
+- **YouTube quota-aware search cache.** Every YouTube search costs 100 units of a 10,000-unit daily quota, so an uncached app is limited to ~100 searches a day. Results are kept in an LRU cache with a TTL ([`ttlCache.ts`](server/src/lib/ttlCache.ts)): queries are normalized (`"  Bohemian RHAPSODY"` = `"bohemian rhapsody"`), concurrent identical searches share one upstream call, failures are never cached, and responses carry `X-Cache: HIT|MISS`.
+- **Tested API.** Integration tests run every endpoint against a real in-memory MongoDB (Vitest + Supertest + mongodb-memory-server): auth, per-user isolation of playlists, validation, uploads and the search cache with a mocked YouTube API.
+- **CI on every push.** GitHub Actions typechecks and tests the server, lints and builds the client, and boots the full Docker stack for an end-to-end smoke test through nginx.
+- **One-command local stack.** `docker compose up` runs MongoDB, the API and the client behind nginx.
+- **Hardening.** Upload filenames are sanitized (a crafted name like `../../server.js` can no longer escape the uploads folder), malformed ids return `400` instead of `500`, YouTube quota or key errors surface as `502` instead of silently returning no results, and rate limiting sees real client IPs behind a proxy.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["React + TypeScript<br/>(Vite, Zustand, React Query)"] -->|"/api/v1 (JWT)"| API["Express + TypeScript"]
+  API --> DB[("MongoDB")]
+  API --> Cache["LRU + TTL cache"] -->|miss| YT["YouTube Data API v3"]
+  API --> Files["Cloudinary<br/>(local disk fallback)"]
+```
 
 ## Screenshots
 
@@ -65,26 +84,28 @@ MusicLibrary-project/
         ├── models/
         ├── middleware/
         ├── services/
+        ├── lib/         # TTL cache, HttpError
         └── config/
+    └── tests/       # Vitest + Supertest integration and unit tests
 ```
 
 ## API Reference
 
-All endpoints are prefixed with `/api`. Protected routes require a `Bearer` JWT token in the `Authorization` header.
+All endpoints are prefixed with `/api/v1`. Protected routes require a `Bearer` JWT token in the `Authorization` header.
 
-### Auth — `/api/auth`
+### Auth — `/api/v1/auth`
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | POST | `/register` | No | Create a new account |
 | POST | `/login` | No | Sign in, returns JWT |
 | GET | `/me` | Yes | Get current user info |
 
-### Search — `/api/search`
+### Search — `/api/v1/search`
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/?q=<query>` | Yes | Search YouTube for songs |
+| GET | `/?q=<query>` | Yes | Search YouTube for songs (cached; `X-Cache` header) |
 
-### Playlists — `/api/playlists`
+### Playlists — `/api/v1/playlists`
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/` | Yes | Get all playlists for the user |
@@ -94,7 +115,7 @@ All endpoints are prefixed with `/api`. Protected routes require a `Bearer` JWT 
 | PATCH | `/:playlistId/songs/:songId` | Yes | Update song rating |
 | DELETE | `/:playlistId/songs/:songId` | Yes | Remove a song from a playlist |
 
-### Upload — `/api/upload`
+### Upload — `/api/v1/upload`
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | POST | `/mp3` | Yes | Upload an MP3 file (max 50MB) |
@@ -103,57 +124,37 @@ All endpoints are prefixed with `/api`. Protected routes require a `Bearer` JWT 
 
 ### Prerequisites
 
-- Node.js 18+
-- MongoDB instance (local or Atlas)
-- YouTube Data API v3 key
-- Cloudinary account
+- Node.js 22+
+- A MongoDB instance (local or Atlas), or Docker
+- A YouTube Data API v3 key
+- Cloudinary account (optional: without it, MP3s are stored on local disk)
 
-### Setup
+### Run with Docker
 
-1. **Clone the repository**
+```bash
+echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+echo "YOUTUBE_API_KEY=your-youtube-api-key" >> .env
+docker compose up --build        # http://localhost:8080
+```
 
-   ```bash
-   git clone https://github.com/amitginz/MusicLibrary-project.git
-   cd MusicLibrary-project
-   ```
+### Run for development
 
-2. **Install dependencies**
+```bash
+git clone https://github.com/amitginz/MusicLibrary-project.git
+cd MusicLibrary-project
+npm install
+cp server/.env.example server/.env   # then fill in MONGODB_URI, JWT_SECRET, YOUTUBE_API_KEY
+npm run dev                          # client on :5173, API on :5000
+```
 
-   ```bash
-   npm install
-   ```
+### Test
 
-3. **Configure environment variables**
+```bash
+npm test                             # server tests (downloads a MongoDB binary on first run)
+npm run lint -w client
+```
 
-   ```bash
-   cp server/.env.example server/.env
-   ```
-
-   Then fill in your values in `server/.env`:
-
-   ```env
-   PORT=5000
-   MONGO_URI=your_mongodb_connection_string
-   JWT_SECRET=your_jwt_secret
-   CLOUDINARY_CLOUD_NAME=your_cloud_name
-   CLOUDINARY_API_KEY=your_api_key
-   CLOUDINARY_API_SECRET=your_api_secret
-   YOUTUBE_API_KEY=your_youtube_api_key
-   ```
-
-4. **Run in development**
-
-   ```bash
-   npm run dev
-   ```
-
-   This starts both the client (Vite, port 5173) and server (Express, port 5000) concurrently.
-
-5. **Build for production**
-
-   ```bash
-   npm run build
-   ```
+Set `TEST_MONGODB_URI` to run the tests against an existing MongoDB instead.
 
 ## Deployment
 

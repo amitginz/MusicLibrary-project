@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { authenticate } from '../middleware/authenticate';
 import { uploadMp3 } from '../controllers/upload.controller';
+import { HttpError } from '../lib/httpError';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -10,7 +11,7 @@ const upload = multer({
     if (file.mimetype === 'audio/mpeg' || file.mimetype === 'audio/mp3') {
       cb(null, true);
     } else {
-      cb(new Error('Only MP3 files are allowed'));
+      cb(new HttpError(400, 'Only MP3 files are allowed'));
     }
   },
 });

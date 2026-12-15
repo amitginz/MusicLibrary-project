@@ -12,6 +12,13 @@ const useCloudinary = () =>
 const uploadsDir = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 
+/** Keeps only the base name and replaces anything outside [A-Za-z0-9._-]. */
+export function safeFilename(name: string): string {
+  const base = path.basename(name.replace(/\\/g, '/'));
+  const cleaned = base.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+  return cleaned || 'upload.mp3';
+}
+
 export async function uploadMp3(req: AuthRequest, res: Response): Promise<void> {
   if (!req.file) {
     res.status(400).json({ error: 'No file uploaded' });
@@ -48,8 +55,9 @@ export async function uploadMp3(req: AuthRequest, res: Response): Promise<void> 
     fileUrl = result.secure_url;
     publicId = result.public_id;
   } else {
-    // Local disk fallback
-    const filename = `${Date.now()}-${req.file.originalname}`;
+    // Local disk fallback. The client controls originalname, so a name like
+    // "../../app.js" must never reach the filesystem as a path.
+    const filename = `${Date.now()}-${safeFilename(req.file.originalname)}`;
     fs.writeFileSync(path.join(uploadsDir, filename), req.file.buffer);
     fileUrl = `/uploads/${filename}`;
     publicId = fileUrl;

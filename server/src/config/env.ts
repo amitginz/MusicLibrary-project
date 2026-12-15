@@ -15,6 +15,11 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),
   CLIENT_URL: z.string().default('http://localhost:5173'),
+  // Number of reverse proxies in front of the API (nginx in docker-compose), so
+  // rate limiting sees the real client IP instead of the proxy's.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  SEARCH_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  SEARCH_CACHE_MAX_ENTRIES: z.coerce.number().int().positive().default(500),
 });
 
 const parsed = envSchema.safeParse(process.env);

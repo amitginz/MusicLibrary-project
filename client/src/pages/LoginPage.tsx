@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loginUser } from '../api/auth';
+import { apiErrorMessage } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 import toast from 'react-hot-toast';
 
@@ -19,8 +20,8 @@ export default function LoginPage() {
       const { data } = await loginUser({ username, password });
       login(data.token, data.user);
       navigate('/search');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message ?? 'Login failed');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Login failed'));
     } finally {
       setLoading(false);
     }

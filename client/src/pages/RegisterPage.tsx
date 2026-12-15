@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { registerUser } from '../api/auth';
+import { apiErrorMessage } from '../api/client';
 import toast from 'react-hot-toast';
 
 export default function RegisterPage() {
@@ -27,8 +28,8 @@ export default function RegisterPage() {
       await registerUser({ userId: form.userId, username: form.username, firstName: form.firstName, password: form.password, photoUrl: form.photoUrl });
       toast.success('Registered! Please sign in.');
       navigate('/login');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message ?? 'Registration failed');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Registration failed'));
     } finally {
       setLoading(false);
     }
