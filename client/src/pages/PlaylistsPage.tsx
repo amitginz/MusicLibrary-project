@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getPlaylists, createPlaylist, deletePlaylist } from '../api/playlists';
 import { uploadMp3 } from '../api/upload';
+import { apiErrorMessage } from '../api/client';
 import SongRow from '../components/SongRow';
 import LoadingSpinner from '../components/LoadingSpinner';
 import toast from 'react-hot-toast';
@@ -55,8 +56,8 @@ export default function PlaylistsPage() {
       await uploadMp3(file, selected._id);
       toast.success('MP3 uploaded');
       queryClient.invalidateQueries({ queryKey: ['playlists'] });
-    } catch (err: any) {
-      toast.error(err.response?.data?.error ?? 'Upload failed');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Upload failed'));
     }
     if (fileRef.current) fileRef.current.value = '';
   };

@@ -71,6 +71,10 @@ export async function updateSongRating(req: AuthRequest, res: Response): Promise
 }
 
 export async function deleteSong(req: AuthRequest, res: Response): Promise<void> {
+  if (!mongoose.isValidObjectId(req.params.songId)) {
+    res.status(400).json({ error: 'Invalid songId' });
+    return;
+  }
   const playlist = await Playlist.findOneAndUpdate(
     { _id: req.params.playlistId, owner: req.user!.id },
     { $pull: { songs: { _id: new mongoose.Types.ObjectId(req.params.songId) } } },

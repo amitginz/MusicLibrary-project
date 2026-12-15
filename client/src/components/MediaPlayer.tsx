@@ -4,16 +4,17 @@ import { usePlayerStore } from '../store/playerStore';
 export default function MediaPlayer() {
   const { isOpen, current, next, prev, close, queue, currentIndex } = usePlayerStore();
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [videoExpanded, setVideoExpanded] = useState(true);
   const song = current();
+  // The video panel opens for every new song; collapsing it only applies to the song playing now.
+  const [collapsedFor, setCollapsedFor] = useState<string | null>(null);
+  const videoExpanded = collapsedFor !== song?._id;
 
   useEffect(() => {
     if (song?.isLocal && audioRef.current) {
       audioRef.current.src = song.cloudinaryUrl ?? '';
       audioRef.current.play().catch(() => {});
     }
-    // Auto-expand video panel when a YouTube song starts
-    if (song && !song.isLocal) setVideoExpanded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload audio only when the song changes
   }, [song?._id]);
 
   if (!isOpen || !song) return null;
@@ -51,7 +52,7 @@ export default function MediaPlayer() {
         {/* YouTube toggle */}
         {!song.isLocal && (
           <button
-            onClick={() => setVideoExpanded(v => !v)}
+            onClick={() => setCollapsedFor(videoExpanded ? song._id : null)}
             className="text-xs bg-red-700 hover:bg-red-600 px-3 py-1.5 rounded-lg transition-colors"
           >
             {videoExpanded ? '▼ Hide Video' : '▶ Show Video'}

@@ -1,32 +1,80 @@
 import { env } from '../config/env';
+import { HttpError } from '../lib/httpError';
+import { TtlCache } from '../lib/ttlCache';
 import { YouTubeItem } from '../types';
 
-export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
+const API = 'https://www.googleapis.com/youtube/v3';
+
+interface SearchResponse {
+  items?: Array<{
+    id: { videoId: string };
+    snippet: { title: string; channelTitle: string; thumbnails?: { medium?: { url: string } } };
+  }>;
+}
+
+interface VideosResponse {
+  items?: Array<{
+    id: string;
+    contentDetails?: { duration?: string };
+    statistics?: { viewCount?: string };
+  }>;
+}
+
+/**
+ * Each YouTube search costs 100 units of a 10,000-unit daily quota (plus 1 for
+ * the video details), so an uncached app runs out after ~100 searches a day.
+ * Popular queries repeat, so results are cached for SEARCH_CACHE_TTL_SECONDS.
+ */
+export const searchCache = new TtlCache<YouTubeItem[]>({
+  ttlMs: env.SEARCH_CACHE_TTL_SECONDS * 1000,
+  maxEntries: env.SEARCH_CACHE_MAX_ENTRIES,
+});
+
+/** "  Bohemian   RHAPSODY " and "bohemian rhapsody" share one cache entry. */
+export function normalizeQuery(query: string): string {
+  return query.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    // Quota exhaustion and bad keys come back as 403/400: report them instead of
+    // silently returning "no results".
+    throw new HttpError(502, `YouTube API request failed (${res.status})`);
+  }
+  return (await res.json()) as T;
+}
+
+async function fetchFromYouTube(query: string): Promise<YouTubeItem[]> {
   const key = env.YOUTUBE_API_KEY;
-
-  const searchRes = await fetch(
-    `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(query)}&type=video&key=${key}`
+  const searchData = await getJson<SearchResponse>(
+    `${API}/search?part=snippet&maxResults=12&q=${encodeURIComponent(query)}&type=video&key=${key}`,
   );
-  const searchData = await searchRes.json() as any;
+  const items = searchData.items ?? [];
+  if (!items.length) return [];
 
-  if (!searchData.items?.length) return [];
-
-  const videoIds = searchData.items.map((item: any) => item.id.videoId).join(',');
-  const statsRes = await fetch(
-    `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${videoIds}&key=${key}`
+  const videoIds = items.map(item => item.id.videoId).join(',');
+  const statsData = await getJson<VideosResponse>(
+    `${API}/videos?part=contentDetails,statistics&id=${videoIds}&key=${key}`,
   );
-  const statsData = await statsRes.json() as any;
+  const details = new Map((statsData.items ?? []).map(v => [v.id, v]));
 
-  return searchData.items.map((item: any) => {
+  return items.map(item => {
     const videoId = item.id.videoId;
-    const details = statsData.items?.find((v: any) => v.id === videoId);
+    const d = details.get(videoId);
     return {
       videoId,
       title: item.snippet.title,
       thumbnail: item.snippet.thumbnails?.medium?.url ?? '',
       channelTitle: item.snippet.channelTitle,
-      duration: details?.contentDetails?.duration ?? 'PT0S',
-      viewCount: details?.statistics?.viewCount ?? '0',
+      duration: d?.contentDetails?.duration ?? 'PT0S',
+      viewCount: d?.statistics?.viewCount ?? '0',
     };
   });
+}
+
+export async function searchYouTube(query: string): Promise<{ items: YouTubeItem[]; cached: boolean }> {
+  const normalized = normalizeQuery(query);
+  const { value, hit } = await searchCache.getOrLoad(normalized, () => fetchFromYouTube(normalized));
+  return { items: value, cached: hit };
 }
