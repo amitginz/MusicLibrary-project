@@ -11,7 +11,7 @@ A full-stack music management and streaming platform. Search songs via YouTube, 
 - **Tested API.** Integration tests run every endpoint against a real in-memory MongoDB (Vitest + Supertest + mongodb-memory-server): auth, per-user isolation of playlists, validation, uploads and the search cache with a mocked YouTube API.
 - **CI on every push.** GitHub Actions typechecks and tests the server, lints and builds the client, and boots the full Docker stack for an end-to-end smoke test through nginx.
 - **One-command local stack.** `docker compose up` runs MongoDB, the API and the client behind nginx.
-- **Hardening.** Upload filenames are sanitized (a crafted name like `../../server.js` can no longer escape the uploads folder), malformed ids return `400` instead of `500`, YouTube quota or key errors surface as `502` instead of silently returning no results, and rate limiting sees real client IPs behind a proxy.
+- **Hardening.** Upload filenames are sanitized as a second layer of defense: multer already strips directory paths, and [`safeFilename`](server/src/controllers/upload.controller.ts) also keeps only safe characters, so a crafted name like `../../server.js` stays inside the uploads folder even if that multer setting changes. Malformed ids return `400` instead of `500`, YouTube quota or key errors surface as `502` instead of silently returning no results, and rate limiting sees real client IPs behind a proxy.
 
 ## Architecture
 
