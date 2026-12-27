@@ -5,6 +5,7 @@ ENV MONGOMS_DISABLE_POSTINSTALL=1
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY client/package.json client/
+COPY e2e/package.json e2e/
 RUN npm ci -w client
 COPY client client
 RUN npm run build -w client
