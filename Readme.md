@@ -9,7 +9,8 @@ A full-stack music management and streaming platform. Search songs via YouTube, 
 
 - **YouTube quota-aware search cache.** Every YouTube search costs 100 units of a 10,000-unit daily quota, so an uncached app is limited to ~100 searches a day. Results are kept in an LRU cache with a TTL ([`ttlCache.ts`](server/src/lib/ttlCache.ts)): queries are normalized (`"  Bohemian RHAPSODY"` = `"bohemian rhapsody"`), concurrent identical searches share one upstream call, failures are never cached, and responses carry `X-Cache: HIT|MISS`.
 - **Tested API.** Integration tests run every endpoint against a real in-memory MongoDB (Vitest + Supertest + mongodb-memory-server): auth, per-user isolation of playlists, validation, uploads and the search cache with a mocked YouTube API.
-- **CI on every push.** GitHub Actions typechecks and tests the server, lints and builds the client, and boots the full Docker stack for an end-to-end smoke test through nginx.
+- **Browser tests.** Playwright drives the real app in Chromium: register, sign in, log out, a wrong password, a duplicate username, protected routes, creating and deleting playlists, and adding a search result to a playlist (the YouTube API is mocked in the browser).
+- **CI on every push.** GitHub Actions typechecks and tests the server, lints and builds the client, runs the Playwright suite, and boots the full Docker stack for an end-to-end smoke test through nginx.
 - **One-command local stack.** `docker compose up` runs MongoDB, the API and the client behind nginx.
 - **Hardening.** Upload filenames are sanitized as a second layer of defense: multer already strips directory paths, and [`safeFilename`](server/src/controllers/upload.controller.ts) also keeps only safe characters, so a crafted name like `../../server.js` stays inside the uploads folder even if that multer setting changes. Malformed ids return `400` instead of `500`, YouTube quota or key errors surface as `502` instead of silently returning no results, and rate limiting sees real client IPs behind a proxy.
 
@@ -70,6 +71,7 @@ flowchart LR
 
 ```
 MusicLibrary-project/
+├── e2e/             # Playwright browser tests
 ├── client/          # React + Vite frontend
 │   └── src/
 │       ├── pages/       # HomePage, LoginPage, RegisterPage, SearchPage, PlaylistsPage
@@ -152,9 +154,12 @@ npm run dev                          # client on :5173, API on :5000
 ```bash
 npm test                             # server tests (downloads a MongoDB binary on first run)
 npm run lint -w client
+
+npx -w e2e playwright install chromium   # once
+npm run test:e2e                         # browser tests; starts the API and the client for you
 ```
 
-Set `TEST_MONGODB_URI` to run the tests against an existing MongoDB instead.
+Set `TEST_MONGODB_URI` to run the server tests, or `E2E_MONGODB_URI` to run the browser tests, against an existing MongoDB instead.
 
 ## Deployment
 

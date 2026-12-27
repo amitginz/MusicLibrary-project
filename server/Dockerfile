@@ -6,6 +6,7 @@ ENV MONGOMS_DISABLE_POSTINSTALL=1
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY client/package.json client/
+COPY e2e/package.json e2e/
 RUN npm ci -w server
 COPY server server
 RUN npm run build -w server
@@ -16,6 +17,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY client/package.json client/
+COPY e2e/package.json e2e/
 RUN npm ci -w server --omit=dev && npm cache clean --force
 COPY --from=build /app/server/dist server/dist
 WORKDIR /app/server
